@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -690,32 +689,6 @@ function cgShowRewardedAd(onReward, onFail){
   }catch(e){ cgGameplayStart(); onFail && onFail(); }
 }
 
-// Sitelock — auto-detects instead of relying on a manual on/off flag, so it
-// can never be forgotten and accidentally shipped disabled.
-// - Local testing (file:// or localhost/127.0.0.1) always works, no matter what.
-// - Any other domain (crazygames.com/.game, or your own preview/staging URL)
-//   is treated as "real" and gets locked to CrazyGames domains only.
-// If you genuinely need to test on a non-CrazyGames staging URL, add its
-// hostname to DEV_HOSTNAME_ALLOWLIST below rather than disabling this block.
-const DEV_HOSTNAME_ALLOWLIST = []; // e.g. ['staging.mystudio.dev']
-function isLocalDev(){
-  const hostname = window.location.hostname;
-  return location.protocol === 'file:' ||
-         hostname === 'localhost' ||
-         hostname === '127.0.0.1' ||
-         hostname === '' ||
-         DEV_HOSTNAME_ALLOWLIST.includes(hostname);
-}
-function isOnCrazyGamesDomain(){
-  const hostname = window.location.hostname;
-  const parts = hostname.split('.');
-  const idx = parts.indexOf('crazygames');
-  return idx !== -1 && idx >= parts.length - 3;
-}
-if(!isLocalDev() && !isOnCrazyGamesDomain()){
-  document.body.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:100vh;color:#94a3b8;font-size:1.2rem;text-align:center;padding:20px;">Available only on CrazyGames</div>';
-}
-
 /* ---------------- Game State ---------------- */
 const SAVE_KEY = 'spaceMinerSaveV3';
 
@@ -944,10 +917,7 @@ let activeFloatingTexts = 0;
 const MAX_PARTICLES = 18;
 const MAX_FLOATING_TEXTS = 4;
 
-/* ---------------- Save / Load ----------------
-   Uses the CrazyGames Data SaveModule when running on-platform (their iframe
-   sandbox can restrict/wipe localStorage), falling back to localStorage
-   everywhere else (local dev, own domain). */
+/* ---------------- Save / Load ---------------- */
 function cgHasDataModule(){
   return !!(CG.ready && CG.env!=='disabled' && window.CrazyGames && window.CrazyGames.SDK && window.CrazyGames.SDK.data);
 }
@@ -1197,18 +1167,12 @@ function spawnGoldenComet(){
   scheduleGoldenComet();
 }
 
-/* ---------------- Drifting Asteroids ----------------
-   Core differentiator from a plain idle clicker: asteroids drift across the
-   mining zone on their own, independent of the main core, and must be
-   actively caught within a short window. Auto-Targeting Array lets
-   automation catch a percentage of the ones you miss, so manual play and
-   automation each earn through this mechanic in different ways. */
+/* ---------------- Drifting Asteroids ---------------- */
 let asteroidTimer = null;
 let activeAsteroidCount = 0;
 const MAX_ACTIVE_ASTEROIDS = 2;
 
 function autoTargetChance(){
-  // +6% per level, capped at 70% so active play always has an edge.
   const base = Math.min(0.70, (game.upgrades.autotarget.level||0) * 0.06);
   const route = currentRoute();
   return route ? Math.min(0.85, base * route.autoTargetMult) : base;
@@ -1216,7 +1180,7 @@ function autoTargetChance(){
 
 function scheduleAsteroid(){
   clearTimeout(asteroidTimer);
-  const delay = 5000 + Math.random()*5000; // every 5-10s
+  const delay = 5000 + Math.random()*5000;
   asteroidTimer = setTimeout(spawnAsteroid, delay);
 }
 
@@ -1295,7 +1259,7 @@ function spawnAsteroid(){
     setTimeout(()=>{
       if(resolved || chance<=0) return;
       if(Math.random() < chance){
-        const bonus = asteroidValue(isRich) * 0.6; // auto-catch earns less than a manual catch
+        const bonus = asteroidValue(isRich) * 0.6;
         game.score += bonus;
         game.totalMined += bonus;
         game.asteroidsCaught = (game.asteroidsCaught||0)+1;
@@ -1324,9 +1288,6 @@ function updateAsteroidStat(){
   if(el) el.textContent = fmt(game.asteroidsCaught||0);
 }
 
-// Rewarded ad is repeatable on a short, clearly-shown cooldown — some players
-// genuinely want to keep watching for the bonus, so we let them, without making
-// it spammable enough to feel like a slot machine.
 const WATCHAD_COOLDOWN_MS = 60000;
 let watchAdReadyAt = 0;
 const watchAdBtn = document.getElementById('upg-watchad');
@@ -1353,7 +1314,6 @@ watchAdBtn.addEventListener('click', ()=>{
   if(Date.now() < watchAdReadyAt) return;
   cgShowRewardedAd(
     ()=>{
-      // Reward granted only after the ad actually finishes.
       const gps = recalcGps();
       const bonus = Math.max(100, gps*30 + recalcClickPower()*80);
       game.score += bonus;
@@ -1366,8 +1326,6 @@ watchAdBtn.addEventListener('click', ()=>{
       saveGame();
     },
     ()=>{
-      // No ad available off-platform / ad failed — still give a small consolation
-      // bonus so the button isn't a dead end during local testing.
       if(!CG.ready || CG.env==='disabled'){
         showToast('Ads only available on CrazyGames — try it once published!');
       }
@@ -1439,7 +1397,6 @@ function spawnParticles(e, isCrit){
 
 /* ---------------- Prestige (Warp) ---------------- */
 function shardsForCurrentRun(){
-  // Based on total mined this run
   return Math.floor(Math.sqrt(game.totalMined / 100000));
 }
 
@@ -1447,9 +1404,8 @@ let selectedRouteId = null;
 function renderRouteOptions(){
   const wrap = document.getElementById('route-options');
   wrap.innerHTML = '';
-  // 3 random routes each warp, so route choice stays fresh run to run.
   const shuffled = [...ROUTES].sort(()=>Math.random()-0.5).slice(0,3);
-  selectedRouteId = shuffled[0].id; // default to first so a choice is always locked in
+  selectedRouteId = shuffled[0].id;
   shuffled.forEach(r=>{
     const opt = document.createElement('div');
     opt.className = 'route-opt' + (r.id===selectedRouteId ? ' selected' : '');
@@ -1489,7 +1445,7 @@ document.getElementById('prestige-confirm').addEventListener('click', ()=>{
     for(const key in game.upgrades){
       game.upgrades[key].level = defaultState.upgrades[key].level;
     }
-    game.activeRoute = selectedRouteId || null; // applies for the run that's about to start
+    game.activeRoute = selectedRouteId || null;
     showToast(`🌌 Warped! +${gained} Nebula Shards`);
     updateUI();
     checkAchievements();
@@ -1497,8 +1453,6 @@ document.getElementById('prestige-confirm').addEventListener('click', ()=>{
     scheduleGoldenComet();
   }
 
-  // Warp is a clean, player-initiated pause point — good spot for a midgame ad.
-  // On non-CrazyGames environments this resolves instantly with no ad shown.
   cgShowMidgameAd(doWarp);
 });
 
@@ -1512,7 +1466,6 @@ document.getElementById('prestige-confirm').addEventListener('click', ()=>{
   }
   section.addEventListener('scroll', refreshCue);
   window.addEventListener('resize', refreshCue);
-  // Re-check after layout/content settles (fonts, images, first paint).
   setTimeout(refreshCue, 300);
   new ResizeObserver(refreshCue).observe(section);
 })();
@@ -1544,7 +1497,6 @@ document.getElementById('welcome-double-btn').addEventListener('click', function
   btn.disabled = true;
   cgShowRewardedAd(
     ()=>{
-      // Reward granted only after the ad actually finishes.
       const bonus = pendingOfflineEarned;
       game.score += bonus;
       game.totalMined += bonus;
@@ -1558,10 +1510,9 @@ document.getElementById('welcome-double-btn').addEventListener('click', function
   );
 });
 
-/* Topbar "watch video for bonus" — player-initiated, cooldown-gated so it
-   can't be spammed for repeated ad requests. */
+/* Topbar "watch video for bonus" */
 let lastBonusVideoTime = 0;
-const BONUS_VIDEO_COOLDOWN_MS = 60000; // 60s between watches
+const BONUS_VIDEO_COOLDOWN_MS = 60000;
 
 function updateBonusVideoBtn(){
   const btn = document.getElementById('bonus-video-btn');
@@ -1583,9 +1534,8 @@ document.getElementById('bonus-video-btn').addEventListener('click', function(){
   btn.disabled = true;
   cgShowRewardedAd(
     ()=>{
-      // Reward granted only after the ad actually finishes.
       const gps = recalcGps();
-      const bonus = Math.max(gps * 30, game.clickPower * 20); // ~30s of production, or a solid click-based fallback if idle
+      const bonus = Math.max(gps * 30, game.clickPower * 20);
       game.score += bonus;
       game.totalMined += bonus;
       lastBonusVideoTime = Date.now();
@@ -1599,22 +1549,18 @@ document.getElementById('bonus-video-btn').addEventListener('click', function(){
   );
 });
 
-/* ---------------- Hazard Events (prototype) ----------------
-   Periodic solar flare warnings that require an active response: click the
-   warning banner within the window to shield your drones for free, or let
-   it expire and take a temporary GPS penalty. Idle players still feel some
-   effect; active players can avoid it entirely. */
+/* ---------------- Hazard Events ---------------- */
 let hazardTimer = null;
 let hazardActive = false;
 let hazardPenaltyTimer = null;
 let hazardPenaltyUntil = 0;
-const HAZARD_PENALTY_MULT = 0.80; // -20% GPS while active
+const HAZARD_PENALTY_MULT = 0.80;
 const HAZARD_PENALTY_MS = 45000;
 const HAZARD_RESPONSE_MS = 6000;
 
 function scheduleHazard(){
   clearTimeout(hazardTimer);
-  const delay = 60000 + Math.random()*60000; // every 60-120s
+  const delay = 60000 + Math.random()*60000;
   hazardTimer = setTimeout(triggerHazard, delay);
 }
 
@@ -1752,7 +1698,6 @@ setInterval(()=>{
     game.totalMined += gained;
     requestUIUpdate();
 
-    // Play a soft auto-tap tick, throttled to ~once per second so it doesn't spam
     const now = Date.now();
     if(now - lastAutoTick > 1000){
       lastAutoTick = now;
@@ -1763,10 +1708,7 @@ setInterval(()=>{
 
 setInterval(()=>{ checkAchievements(); }, 3000);
 
-/* ---------------- Falling watermelons background ----------------
-   Capped concurrent count + throttled spawn rate + CSS containment so this
-   stays a light decorative effect instead of a source of jank, especially
-   on lower-powered mobile devices. */
+/* ---------------- Falling watermelons background ---------------- */
 let activeFallingWatermelons = 0;
 const MAX_FALLING_WATERMELONS = 6;
 
@@ -1789,7 +1731,7 @@ setInterval(spawnFallingWatermelon, 650);
 
 /* ---------------- Init ---------------- */
 (async function initGame(){
-  await initCrazyGamesSDK(); // safe no-op off-platform
+  await initCrazyGamesSDK();
   await loadGame();
   updateUI();
   renderAchievements();
@@ -1798,8 +1740,8 @@ setInterval(spawnFallingWatermelon, 650);
   scheduleAsteroid();
   scheduleHazard();
   updateAsteroidStat();
-  cgLoadingStop();   // tells CrazyGames "we've reached playable state"
-  cgGameplayStart(); // player is now actively in gameplay
+  cgLoadingStop();
+  cgGameplayStart();
 })();
 
 // Save on page hide (mobile/tab switch safety), and tell CrazyGames analytics
