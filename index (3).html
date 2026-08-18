@@ -1,0 +1,1816 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Space Miner Tycoon</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chewy&display=swap" rel="stylesheet">
+<!-- CrazyGames SDK v3 — must load before game code. On non-CrazyGames domains it runs
+     in a harmless 'disabled' environment, so this is safe to keep in for local testing. -->
+<script src="https://sdk.crazygames.com/crazygames-sdk-v3.js"></script>
+<style>
+  :root{
+    --bg-color:#ffffff;
+    --bg-color2:#ffffff;
+    --card-color:#ffffff;
+    --card-color2:#ffffff;
+    --accent-color:#000000;
+    --accent-color2:#000000;
+    --gold:#000000;
+    --green:#000000;
+    --red:#000000;
+    --text-color:#000000;
+    --text-dim:#3a3a3a;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;font-family:'Chewy','Segoe UI',Tahoma,Geneva,Verdana,sans-serif;user-select:none;-webkit-tap-highlight-color:transparent;}
+  html,body{height:100%;}
+  body{
+    background:#ffffff;
+    color:var(--text-color);
+    display:flex;flex-direction:column;align-items:center;
+    min-height:100vh;padding:14px;overflow-x:hidden;
+    background-attachment:fixed;
+  }
+  #starfield{position:fixed;top:0;left:0;width:100%;height:100%;z-index:-1;pointer-events:none;}
+  .star{position:absolute;background:#000;border-radius:50%;opacity:.15;animation:twinkle 3s infinite ease-in-out;}
+  @keyframes twinkle{0%,100%{opacity:.2}50%{opacity:.9}}
+
+  body.shake{animation:screenShake .3s ease;}
+  @keyframes screenShake{
+    0%,100%{transform:translate(0,0);}
+    20%{transform:translate(-4px,3px);}
+    40%{transform:translate(4px,-3px);}
+    60%{transform:translate(-3px,-2px);}
+    80%{transform:translate(3px,2px);}
+  }
+
+  header{text-align:center;margin-bottom:10px;position:relative;width:100%;max-width:900px;}
+  h1{
+    color:var(--accent-color);font-size:clamp(1.6rem,5vw,2.4rem);
+    text-shadow:none;letter-spacing:1px;
+  }
+  header p{color:var(--text-dim);font-size:.85rem;margin-top:2px;}
+
+  .topbar{
+    display:flex;justify-content:center;gap:8px;margin:8px 0 12px;flex-wrap:wrap;width:100%;max-width:900px;
+  }
+  .top-btn{
+    background:var(--card-color2);border:1px solid #000000;color:var(--text-color);
+    padding:8px 14px;border-radius:10px;cursor:pointer;font-size:.8rem;font-weight:600;
+    display:flex;align-items:center;gap:6px;transition:all .15s ease;
+  }
+  .top-btn:hover{background:#ffffff;border-color:var(--accent-color);}
+  .top-btn.active{border-color:var(--accent-color);background:#ffffff;border-width:2px;}
+
+  .bonus-video-row-btn{
+    width:100%;background:#ffffff;
+    border:2px solid #000000;color:#000000;
+    padding:10px 14px;border-radius:12px;cursor:pointer;font-size:.85rem;font-weight:700;
+    margin-bottom:10px;transition:all .15s ease;
+  }
+  .bonus-video-row-btn:hover:not(:disabled){background:#ffffff;border-width:3px;}
+  .bonus-video-row-btn:disabled{
+    background:#ffffff;border-color:#000000;color:var(--text-dim);
+    cursor:default;box-shadow:none;
+  }
+
+  .container{display:flex;flex-direction:column;width:100%;max-width:900px;gap:16px;}
+  @media (min-width:700px){.container{flex-direction:row;align-items:flex-start;}}
+
+  .clicker-section{
+    flex:1;background:linear-gradient(160deg,var(--card-color),var(--card-color2));
+    padding:24px;border-radius:20px;display:flex;flex-direction:column;align-items:center;
+    justify-content:center;position:relative;box-shadow:0 12px 30px -8px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.05);
+    border:1px solid #000000;min-height:380px;overflow:hidden;
+  }
+  .score-display{font-size:clamp(1.6rem,6vw,2.2rem);font-weight:800;margin-bottom:2px;}
+  .gps-display{color:var(--text-dim);margin-bottom:6px;font-size:.9rem;}
+  .asteroid-stat-display{color:var(--text-dim);margin-bottom:6px;font-size:.78rem;opacity:.85;}
+  .route-tag{color:var(--gold);margin-bottom:6px;font-size:.78rem;font-weight:700;}
+
+  .hazard-banner{
+    display:none;align-items:center;gap:10px;background:#ffffff;
+    border:1px solid #000000;border-radius:12px;padding:10px 14px;margin-bottom:12px;
+    flex-wrap:wrap;opacity:0;transform:translateY(-8px);transition:all .2s ease;
+  }
+  .hazard-banner.show{opacity:1;transform:translateY(0);}
+  .hazard-text{flex:1;min-width:180px;font-size:.82rem;color:#000;font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif;}
+  .hazard-timer-bar{width:100%;height:5px;background:rgba(0,0,0,.35);border-radius:4px;overflow:hidden;order:3;}
+  .hazard-timer-fill{height:100%;background:#000000;width:100%;transform-origin:left;will-change:transform;}
+  .hazard-shield-btn{
+    background:#000000;color:#ffffff;border:none;border-radius:8px;padding:8px 14px;
+    font-weight:800;font-size:.8rem;cursor:pointer;white-space:nowrap;
+  }
+  .hazard-shield-btn:hover{background:#3a3a3a;}
+  .crit-display{color:var(--gold);font-size:.75rem;margin-bottom:18px;min-height:14px;}
+
+  .combo-bar-wrap{width:200px;height:6px;background:#ffffff;border:1px solid #000000;border-radius:4px;margin-bottom:10px;overflow:hidden;position:relative;display:none;}  .combo-bar-wrap.active{display:block;}
+  .combo-bar-fill{height:100%;background:linear-gradient(90deg,var(--accent-color),var(--gold));width:0%;transition:width .1s linear;}
+  .combo-label{position:absolute;top:-20px;left:50%;transform:translateX(-50%);font-size:.7rem;font-weight:800;color:var(--gold);white-space:nowrap;}
+
+  .main-cookie-wrap{position:relative;width:200px;height:200px;perspective:900px;}
+  .main-cookie{
+    width:180px;height:180px;position:absolute;top:10px;left:10px;
+    background:transparent;border:none;cursor:pointer;outline:none;z-index:2;
+    transform-style:preserve-3d;
+    transition:transform .35s cubic-bezier(.2,.9,.3,1.3);
+    transform:rotateX(0deg) rotateY(0deg) translateZ(0);
+    animation:float3d 4.5s ease-in-out infinite;
+  }
+  .main-cookie:hover{transform:rotateX(4deg) rotateY(-4deg) translateZ(2px);}
+  .main-cookie:active{transform:translateY(8px) scale(.97) !important;transition:transform .06s ease;}
+  .main-cookie.pulse .watermelon-emoji{animation:pulseGlow 1.3s infinite ease-in-out;}
+
+  .watermelon-emoji{
+    width:100%;height:100%;display:flex;align-items:center;justify-content:center;
+    font-size:130px;line-height:1;filter:drop-shadow(0 10px 20px rgba(0,0,0,.5));
+  }
+
+  @keyframes float3d{
+    0%,100%{transform:rotateX(0deg) rotateY(0deg) translateY(0) translateZ(0);}
+    50%{transform:rotateX(3deg) rotateY(6deg) translateY(-6px) translateZ(4px);}
+  }
+
+  /* Arcade push-button styling, inspired by the reference image: chunky red
+     dome on a dark purple base with thick cartoon-style outlines. */
+  .cookie-base{
+    position:absolute;left:50%;bottom:-6px;width:170px;height:70px;
+    transform:translateX(-50%) translateZ(4px);
+    border-radius:50%;
+    background:linear-gradient(180deg,#4c3d78 0%, #382b5c 55%, #2a2048 100%);
+    border:4px solid #0d0a18;
+    box-shadow:0 10px 0 #1c1530, 0 16px 22px rgba(0,0,0,.5);
+    z-index:1;
+  }
+  .cookie-base::after{
+    content:'';position:absolute;left:8%;top:16%;width:84%;height:38%;
+    border-radius:50%;border-top:3px solid rgba(255,255,255,.15);
+  }
+
+  .crystal-core{
+    position:absolute;top:-6px;left:0;right:0;margin:0 auto;width:88%;height:78%;border-radius:50%;
+    background:
+      radial-gradient(circle at 34% 24%, rgba(255,255,255,.9) 0%, rgba(255,255,255,0) 20%),
+      radial-gradient(circle at 60% 70%, #7f0d1d 0%, transparent 55%),
+      radial-gradient(circle at 38% 32%, #ff5b5b 0%, #e21f1f 40%, #a80f0f 78%, #7a0a0a 100%);
+    box-shadow:
+      inset -10px -14px 22px rgba(0,0,0,.5),
+      inset 8px 10px 18px rgba(255,255,255,.25),
+      0 10px 0 #7a0a0a,
+      0 16px 26px -6px rgba(0,0,0,.65);
+    transform:translateZ(20px);
+    border:4px solid #0d0a18;
+  }
+  @keyframes pulseGlow{
+    0%,100%{filter:drop-shadow(0 10px 20px rgba(0,0,0,.5)) drop-shadow(0 0 10px rgba(255,255,255,.25));}
+    50%{filter:drop-shadow(0 10px 20px rgba(0,0,0,.5)) drop-shadow(0 0 26px rgba(255,255,255,.6));}
+  }
+
+  .facet{
+    position:absolute;border-radius:50%;pointer-events:none;
+    mix-blend-mode:screen;
+  }
+  .facet-1{top:8%;left:14%;width:38%;height:26%;background:linear-gradient(135deg,rgba(255,255,255,.55),rgba(255,255,255,0) 70%);transform:translateZ(24px) rotate(-18deg);border-radius:50%;}
+  .facet-2{bottom:14%;right:16%;width:30%;height:20%;background:radial-gradient(circle,rgba(56,189,248,.5),transparent 70%);transform:translateZ(22px);}
+  .facet-3{top:50%;left:50%;width:60%;height:60%;transform:translate(-50%,-50%) translateZ(18px);border:1.5px solid rgba(255,255,255,.12);border-radius:50%;}
+
+  .cookie-shadow{
+    position:absolute;bottom:-18px;left:50%;width:120px;height:26px;
+    background:radial-gradient(ellipse, rgba(0,0,0,.55) 0%, transparent 70%);
+    transform:translateX(-50%);border-radius:50%;z-index:1;
+    animation:shadowPulse 4.5s ease-in-out infinite;
+  }
+  @keyframes shadowPulse{0%,100%{opacity:.55;width:120px;}50%{opacity:.3;width:95px;}}
+
+  .ring{position:absolute;top:-4px;left:-4px;width:208px;height:208px;border-radius:50%;border:2px dashed rgba(0,0,0,.25);animation:spin 12s linear infinite;z-index:1;transform-style:preserve-3d;transform:rotateX(60deg);}
+  .ring2{position:absolute;top:-16px;left:-16px;width:232px;height:232px;border-radius:50%;border:1px dashed rgba(0,0,0,.15);animation:spin 18s linear infinite reverse;z-index:1;transform-style:preserve-3d;transform:rotateX(60deg);}
+  @keyframes spin{from{transform:rotateX(60deg) rotate(0);}to{transform:rotateX(60deg) rotate(360deg);}}
+
+  .prestige-strip{
+    margin-top:18px;width:100%;text-align:center;font-size:.75rem;color:var(--text-dim);
+  }
+  .prestige-strip b{color:var(--accent-color2);}
+
+  .upgrades-wrap{flex:1.15;position:relative;max-height:520px;}
+  .upgrades-section{
+    background:var(--card-color);padding:12px 12px 10px;border-radius:20px;height:100%;
+    display:flex;flex-direction:column;gap:10px;box-shadow:0 12px 30px -8px rgba(0,0,0,.5);
+    border:1px solid #000000;overflow-y:auto;scrollbar-width:thin;max-height:460px;
+  }
+  .upgrades-section::-webkit-scrollbar{width:8px;}
+  .upgrades-section::-webkit-scrollbar-track{background:rgba(255,255,255,.04);border-radius:8px;}
+  .upgrades-section::-webkit-scrollbar-thumb{background:rgba(0,0,0,.4);border-radius:8px;border:2px solid transparent;background-clip:padding-box;}
+
+  .scroll-cue{
+    position:absolute;left:0;right:0;bottom:0;height:64px;border-radius:0 0 20px 20px;
+    background:linear-gradient(to top, var(--card-color) 20%, transparent);
+    display:flex;align-items:flex-end;justify-content:center;gap:8px;padding-bottom:10px;
+    pointer-events:none;opacity:1;transition:opacity .25s ease;z-index:3;
+  }
+  .scroll-cue.hidden{opacity:0;}
+  .scroll-cue-arrow{
+    width:36px;height:36px;border-radius:50%;background:var(--card-color2);
+    border:1px solid var(--accent-color);display:flex;align-items:center;justify-content:center;
+    color:var(--accent-color);font-size:1.1rem;animation:scrollBounce 1.4s ease-in-out infinite;
+    box-shadow:0 4px 12px rgba(0,0,0,.4);
+  }
+  .scroll-cue-text{
+    font-size:.9rem;color:var(--text-dim);padding-bottom:4px;pointer-events:none;font-weight:700;
+  }
+  .scroll-cue.hidden{opacity:0;}
+  .scroll-cue-arrow{
+    width:30px;height:30px;border-radius:50%;background:var(--card-color2);
+    border:1px solid var(--accent-color);display:flex;align-items:center;justify-content:center;
+    color:var(--accent-color);font-size:.9rem;animation:scrollBounce 1.4s ease-in-out infinite;
+    box-shadow:0 4px 12px rgba(0,0,0,.4);
+  }
+  @keyframes scrollBounce{0%,100%{transform:translateY(0);}50%{transform:translateY(5px);}}
+
+  .upgrades-header-row{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;}
+  .buy-mode-toggle{display:flex;gap:4px;background:#0f1830;border-radius:10px;padding:3px;}
+  .buy-mode-btn{background:transparent;border:none;color:var(--text-dim);padding:5px 10px;border-radius:8px;font-size:.72rem;font-weight:700;cursor:pointer;}
+  .buy-mode-btn.active{background:var(--card-color2);color:var(--accent-color);}
+
+  .section-label{font-size:.75rem;text-transform:uppercase;letter-spacing:1.5px;color:var(--text-dim);margin:4px 2px 0;font-weight:700;}
+
+  .upgrade-btn{
+    background:#ffffff;border:2px solid #000000;color:#000000;padding:10px 12px;border-radius:12px;
+    cursor:pointer;display:flex;justify-content:space-between;align-items:flex-start;gap:10px;
+    transition:all .15s ease;position:relative;overflow:visible;width:100%;
+    opacity:1;min-height:54px;box-sizing:border-box;flex-shrink:0;
+  }
+  .upgrade-btn:hover:not(:disabled){background:#ffffff;border-color:var(--accent-color);border-width:2px;transform:translateX(2px);}
+  .upgrade-btn:disabled{opacity:.55;cursor:not-allowed;}
+  .upgrade-btn.affordable{border-color:rgba(74,222,128,.4);opacity:1;}
+  .upgrade-btn.maxed{border-color:var(--gold);background:#ffffff;border-width:2px;}
+  .upgrade-icon{font-size:1.4rem;width:34px;text-align:center;flex-shrink:0;line-height:1.4;}
+  .upgrade-info{text-align:left;flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px;}
+  .upgrade-name{font-weight:700;font-size:.84rem;line-height:1.2;color:var(--text-color);}
+  .upgrade-desc{font-size:.68rem;color:var(--text-dim);line-height:1.3;font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif;}
+  .upgrade-cost{font-weight:800;color:var(--green);font-size:.82rem;white-space:nowrap;text-align:right;flex-shrink:0;display:flex;flex-direction:column;align-items:flex-end;gap:2px;min-width:52px;}
+  .upgrade-cost.cant{color:var(--red);}
+  .upgrade-buy-qty{font-size:.62rem;color:var(--text-dim);font-weight:600;line-height:1;}
+  .upgrade-btn:disabled .upgrade-name,
+  .upgrade-btn:disabled .upgrade-desc{color:var(--text-dim);}
+
+  .floating-text{position:absolute;color:var(--accent-color);font-weight:800;font-size:1.4rem;pointer-events:none;animation:floatUp .9s ease-out forwards;z-index:5;text-shadow:0 0 8px rgba(0,0,0,.6);}
+  .floating-text.crit{color:var(--gold);font-size:1.9rem;}
+  .floating-text.combo{color:#f472b6;font-size:1.1rem;}
+  @keyframes floatUp{0%{opacity:1;transform:translateY(0) scale(1);}100%{opacity:0;transform:translateY(-90px) scale(1.2);}}
+  @keyframes asteroidDrift{
+    0%{opacity:0;transform:translate(var(--ax0),var(--ay0)) rotate(0deg) scale(.7);}
+    10%{opacity:1;transform:translate(var(--ax0),var(--ay0)) rotate(20deg) scale(1);}
+    90%{opacity:1;}
+    100%{opacity:0;transform:translate(var(--ax1),var(--ay1)) rotate(200deg) scale(.8);}
+  }
+  .asteroid-btn{
+    position:absolute;background:transparent;border:none;cursor:pointer;z-index:5;
+    animation:asteroidDrift linear forwards;filter:drop-shadow(0 0 8px rgba(148,163,184,.5));
+    padding:6px;line-height:1;
+  }
+  .asteroid-btn.rich{filter:drop-shadow(0 0 10px rgba(56,189,248,.85));}
+  .asteroid-btn:active{transform:scale(.85);}
+  .asteroid-caught-pop{position:absolute;pointer-events:none;font-size:.85rem;font-weight:800;color:var(--gold);z-index:8;animation:floatUp 1s ease-out forwards;}
+
+  .particle{position:absolute;border-radius:50%;pointer-events:none;z-index:4;}
+
+  .panel{
+    display:none;width:100%;max-width:900px;background:var(--card-color);border:1px solid #000000;
+    border-radius:20px;padding:20px;margin-top:4px;box-shadow:0 12px 30px -8px rgba(0,0,0,.5);
+  }
+  .panel.open{display:block;}
+  .panel h2{color:var(--accent-color);margin-bottom:12px;font-size:1.2rem;}
+  .ach-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;}
+  .ach{
+    background:#ffffff;border:1px solid #000000;border-radius:12px;padding:10px;text-align:center;
+    font-size:.72rem;opacity:.35;transition:all .2s;
+  }
+  .ach.unlocked{opacity:1;border-color:var(--gold);box-shadow:0 0 12px rgba(250,204,21,.25);}
+  .ach-icon{font-size:1.6rem;margin-bottom:4px;}
+  .ach-name{font-weight:700;margin-bottom:2px;}
+  .ach-desc{color:var(--text-dim);font-size:.65rem;font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif;}
+
+  .stat-row{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #000000;font-size:.85rem;}
+  .stat-row span:first-child{color:var(--text-dim);}
+
+  .modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);display:none;align-items:center;justify-content:center;z-index:100;padding:20px;}
+  .modal-overlay.open{display:flex;}
+  .modal{background:var(--card-color2);border:1px solid var(--accent-color2);border-radius:20px;padding:26px;max-width:400px;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.6);}
+  .modal h2{color:var(--gold);margin-bottom:10px;font-size:1.4rem;}
+  .modal p{color:var(--text-dim);font-size:.9rem;margin-bottom:18px;line-height:1.5;}
+  .modal .big{color:var(--accent-color2);font-weight:800;font-size:1.1rem;}
+  .modal-btns{display:flex;gap:10px;justify-content:center;}
+  .modal-btn{padding:10px 18px;border-radius:10px;border:none;cursor:pointer;font-weight:700;font-size:.85rem;}
+  .modal-btn.confirm{background:#ffffff;color:#000000;border:2px solid #000000;}
+  .modal-btn.cancel{background:#ffffff;color:#000000;border:2px solid #000000;}
+
+  .route-picker{max-width:100%;}
+  .route-options{display:flex;flex-direction:column;gap:8px;margin-bottom:16px;}
+  .route-opt{
+    background:var(--card-color);border:1.5px solid var(--accent-color2);border-radius:12px;
+    padding:10px 12px;text-align:left;cursor:pointer;transition:all .12s ease;
+  }
+  .route-opt:hover{border-color:var(--gold);background:#ffffff;}
+  .route-opt.selected{border-color:var(--gold);background:#ffffff;border-width:3px;box-shadow:0 0 0 2px rgba(0,0,0,.3) inset;}
+  .route-opt .route-name{font-weight:800;font-size:.85rem;margin-bottom:2px;}
+  .route-opt .route-desc{font-size:.75rem;color:var(--text-dim);font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif;}
+
+  .toast{
+    position:fixed;top:16px;left:50%;transform:translateX(-50%) translateY(-40px);
+    background:var(--card-color2);border:1px solid var(--gold);color:var(--text-color);
+    padding:12px 20px;border-radius:12px;font-size:.85rem;font-weight:700;z-index:200;
+    box-shadow:0 10px 25px rgba(0,0,0,.5);opacity:0;transition:all .4s ease;pointer-events:none;
+    display:flex;align-items:center;gap:8px;
+  }
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+
+  footer{margin-top:16px;color:var(--text-dim);font-size:.7rem;text-align:center;}
+
+  .falling-watermelon{
+    position:fixed;top:-60px;pointer-events:none;z-index:1;user-select:none;
+    animation:fallDown linear forwards;will-change:transform;contain:layout style paint;
+  }
+  @keyframes fallDown{
+    0%{transform:translateY(0) rotate(0deg);}
+    100%{transform:translateY(110vh) rotate(360deg);}
+  }
+</style>
+</head>
+<body>
+
+<div id="starfield"></div>
+
+<header>
+  <h1>⛏️ Space Miner Tycoon</h1>
+  <p>Extract cosmic watermelons, automate the swarm, and warp reality itself.</p>
+</header>
+
+<div class="topbar">
+  <button class="top-btn active" data-panel="game">🚀 Mine</button>
+  <button class="top-btn" data-panel="achievements">🏆 Achievements (<span id="ach-count">0</span>/<span id="ach-total">0</span>)</button>
+  <button class="top-btn" data-panel="stats">📊 Stats</button>
+  <button class="top-btn" id="prestige-topbtn">🌌 Warp (<span id="warp-count">0</span>)</button>
+  <button class="top-btn" id="mute-btn">🔊</button>
+</div>
+
+<div class="container" id="game-panel">
+  <div class="hazard-banner" id="hazard-banner">
+    <div class="hazard-text">☀️ <b>Solar Flare Incoming!</b> Shield your drones before it hits.</div>
+    <div class="hazard-timer-bar"><div class="hazard-timer-fill" id="hazard-timer-fill"></div></div>
+    <button class="hazard-shield-btn" id="hazard-shield-btn">🛡️ Shield Now</button>
+  </div>
+  <div class="clicker-section" id="clicker-zone">
+    <div class="score-display"><span id="score">0</span> Watermelons</div>
+    <div class="gps-display"><span id="gps">0</span>/sec <span id="mult-tag"></span></div>
+    <div class="route-tag" id="route-tag" style="display:none;"></div>
+    <div class="asteroid-stat-display" id="asteroid-stat">☄️ <span id="asteroids-caught">0</span> caught</div>
+    <div class="crit-display" id="crit-tag">&nbsp;</div>
+    <div class="combo-bar-wrap" id="combo-bar-wrap">
+      <div class="combo-label" id="combo-label">Combo x1</div>
+      <div class="combo-bar-fill" id="combo-bar-fill"></div>
+    </div>
+    <div class="main-cookie-wrap">
+      <div class="ring2"></div>
+      <div class="ring"></div>
+      <div class="cookie-shadow"></div>
+      <button class="main-cookie" id="cookie-btn" aria-label="Mine watermelons">
+        <div class="watermelon-emoji">🍉</div>
+      </button>
+    </div>
+    <div class="prestige-strip">Nebula Shards: <b id="shard-count">0</b> — each grants <b>+2%</b> all production</div>
+  </div>
+
+  <div class="upgrades-wrap">
+  <div class="upgrades-section" id="upgrades-section">
+    <button class="bonus-video-row-btn" id="bonus-video-btn">📺 Watch Video for Bonus</button>
+
+    <div class="upgrades-header-row">
+      <div class="section-label" style="margin:0;">Buy amount</div>
+      <div class="buy-mode-toggle" id="buy-mode-toggle">
+        <button class="buy-mode-btn active" data-qty="1">x1</button>
+        <button class="buy-mode-btn" data-qty="10">x10</button>
+        <button class="buy-mode-btn" data-qty="25">x25</button>
+        <button class="buy-mode-btn" data-qty="max">Max</button>
+      </div>
+    </div>
+
+    <div class="section-label">Click Power</div>
+    <button class="upgrade-btn" id="upg-click">
+      <div class="upgrade-icon">⛏️</div>
+      <div class="upgrade-info">
+        <div class="upgrade-name">Plasma Pickaxe (<span id="lvl-click">1</span>)</div>
+        <div class="upgrade-desc">+1 watermelon per click</div>
+      </div>
+      <div class="upgrade-cost"><span class="upgrade-buy-qty" id="qty-click"></span><span id="cost-click">15</span> 🍉</div>
+    </button>
+
+    <div class="section-label">Automation</div>
+    <button class="upgrade-btn" id="upg-auto1">
+      <div class="upgrade-icon">🤖</div>
+      <div class="upgrade-info">
+        <div class="upgrade-name">Mining Drone (<span id="lvl-auto1">0</span>)</div>
+        <div class="upgrade-desc">+1/sec per drone</div>
+      </div>
+      <div class="upgrade-cost"><span class="upgrade-buy-qty" id="qty-auto1"></span><span id="cost-auto1">50</span> 🍉</div>
+    </button>
+
+    <button class="upgrade-btn" id="upg-auto2">
+      <div class="upgrade-icon">⚛️</div>
+      <div class="upgrade-info">
+        <div class="upgrade-name">Quantum Rig (<span id="lvl-auto2">0</span>)</div>
+        <div class="upgrade-desc">+8/sec per rig</div>
+      </div>
+      <div class="upgrade-cost"><span class="upgrade-buy-qty" id="qty-auto2"></span><span id="cost-auto2">400</span> 🍉</div>
+    </button>
+
+    <button class="upgrade-btn" id="upg-auto3">
+      <div class="upgrade-icon">🛰️</div>
+      <div class="upgrade-info">
+        <div class="upgrade-name">Orbital Harvester (<span id="lvl-auto3">0</span>)</div>
+        <div class="upgrade-desc">+47/sec per harvester</div>
+      </div>
+      <div class="upgrade-cost"><span class="upgrade-buy-qty" id="qty-auto3"></span><span id="cost-auto3">5000</span> 🍉</div>
+    </button>
+
+    <button class="upgrade-btn" id="upg-auto4">
+      <div class="upgrade-icon">🕳️</div>
+      <div class="upgrade-info">
+        <div class="upgrade-name">Black Hole Extractor (<span id="lvl-auto4">0</span>)</div>
+        <div class="upgrade-desc">+260/sec per extractor</div>
+      </div>
+      <div class="upgrade-cost"><span class="upgrade-buy-qty" id="qty-auto4"></span><span id="cost-auto4">50000</span> 🍉</div>
+    </button>
+
+    <button class="upgrade-btn" id="upg-auto5">
+      <div class="upgrade-icon">🌀</div>
+      <div class="upgrade-info">
+        <div class="upgrade-name">Wormhole Refinery (<span id="lvl-auto5">0</span>)</div>
+        <div class="upgrade-desc">+1,400/sec per refinery</div>
+      </div>
+      <div class="upgrade-cost"><span class="upgrade-buy-qty" id="qty-auto5"></span><span id="cost-auto5">600000</span> 🍉</div>
+    </button>
+
+    <button class="upgrade-btn" id="upg-auto6">
+      <div class="upgrade-icon">👽</div>
+      <div class="upgrade-info">
+        <div class="upgrade-name">Xenarch Excavator (<span id="lvl-auto6">0</span>)</div>
+        <div class="upgrade-desc">+9,000/sec per excavator</div>
+      </div>
+      <div class="upgrade-cost"><span class="upgrade-buy-qty" id="qty-auto6"></span><span id="cost-auto6">8000000</span> 🍉</div>
+    </button>
+
+    <div class="section-label">Boosts</div>
+    <button class="upgrade-btn" id="upg-crit">
+      <div class="upgrade-icon">✨</div>
+      <div class="upgrade-info">
+        <div class="upgrade-name">Lucky Asteroid (<span id="lvl-crit">0</span>)</div>
+        <div class="upgrade-desc">+2% chance of a 5x critical click</div>
+      </div>
+      <div class="upgrade-cost"><span class="upgrade-buy-qty" id="qty-crit"></span><span id="cost-crit">200</span> 🍉</div>
+    </button>
+
+    <button class="upgrade-btn" id="upg-mult">
+      <div class="upgrade-icon">🔮</div>
+      <div class="upgrade-info">
+        <div class="upgrade-name">Fusion Core (<span id="lvl-mult">0</span>)</div>
+        <div class="upgrade-desc">+10% to all production</div>
+      </div>
+      <div class="upgrade-cost"><span class="upgrade-buy-qty" id="qty-mult"></span><span id="cost-mult">1000</span> 🍉</div>
+    </button>
+
+    <button class="upgrade-btn" id="upg-combo">
+      <div class="upgrade-icon">🔥</div>
+      <div class="upgrade-info">
+        <div class="upgrade-name">Overclock Chip (<span id="lvl-combo">0</span>)</div>
+        <div class="upgrade-desc">Rapid clicks build a combo, up to +50% click power</div>
+      </div>
+      <div class="upgrade-cost"><span class="upgrade-buy-qty" id="qty-combo"></span><span id="cost-combo">2500</span> 🍉</div>
+    </button>
+
+    <button class="upgrade-btn" id="upg-goldenchance">
+      <div class="upgrade-icon">🌟</div>
+      <div class="upgrade-info">
+        <div class="upgrade-name">Golden Comet Scanner (<span id="lvl-goldenchance">0</span>)</div>
+        <div class="upgrade-desc">Occasionally a Golden Comet appears — click it for a huge burst</div>
+      </div>
+      <div class="upgrade-cost"><span class="upgrade-buy-qty" id="qty-goldenchance"></span><span id="cost-goldenchance">15000</span> 🍉</div>
+    </button>
+
+    <button class="upgrade-btn" id="upg-autotarget">
+      <div class="upgrade-icon">🎯</div>
+      <div class="upgrade-info">
+        <div class="upgrade-name">Auto-Targeting Array (<span id="lvl-autotarget">0</span>)</div>
+        <div class="upgrade-desc">Drones auto-catch a % of drifting asteroids you miss</div>
+      </div>
+      <div class="upgrade-cost"><span class="upgrade-buy-qty" id="qty-autotarget"></span><span id="cost-autotarget">3000</span> 🍉</div>
+    </button>
+
+    <button class="upgrade-btn" id="upg-watchad" style="border-color:#000000;">
+      <div class="upgrade-icon">📺</div>
+      <div class="upgrade-info">
+        <div class="upgrade-name">Watch a video for a bonus</div>
+        <div class="upgrade-desc" id="watchad-desc">Free — instant watermelon bonus based on your current output</div>
+      </div>
+      <div class="upgrade-cost" style="color:var(--accent-color);" id="watchad-cta">Watch</div>
+    </button>
+  </div>
+  <div class="scroll-cue" id="scroll-cue"><div class="scroll-cue-arrow">⌄</div><span class="scroll-cue-text">Scroll to see more</span></div>
+  </div>
+</div>
+
+<div class="panel" id="achievements-panel">
+  <h2>🏆 Achievements</h2>
+  <div class="ach-grid" id="ach-grid"></div>
+</div>
+
+<div class="panel" id="stats-panel">
+  <h2>📊 Stats</h2>
+  <div class="stat-row"><span>Total watermelons mined (all time)</span><span id="stat-total">0</span></div>
+  <div class="stat-row"><span>Current watermelons</span><span id="stat-current">0</span></div>
+  <div class="stat-row"><span>Total clicks</span><span id="stat-clicks">0</span></div>
+  <div class="stat-row"><span>Critical hits</span><span id="stat-crits">0</span></div>
+  <div class="stat-row"><span>Watermelons per second</span><span id="stat-gps">0</span></div>
+  <div class="stat-row"><span>Nebula Shards</span><span id="stat-shards">0</span></div>
+  <div class="stat-row"><span>Total warps</span><span id="stat-warps">0</span></div>
+  <div class="stat-row"><span>Time played</span><span id="stat-time">0m</span></div>
+</div>
+
+<footer>Progress saves automatically. Come back anytime — your drones keep mining while you're away.</footer>
+
+<div class="modal-overlay" id="prestige-modal">
+  <div class="modal">
+    <h2>🌌 Warp Through the Nebula?</h2>
+    <p>Reset your watermelons and upgrades to gain <span class="big" id="shard-preview">0</span> Nebula Shards.<br>Each shard permanently boosts <b>all</b> production by 2% — forever.</p>
+    <div class="route-picker" id="route-picker">
+      <div class="section-label" style="margin:14px 0 8px;">Choose a route for your next run</div>
+      <div class="route-options" id="route-options"></div>
+    </div>
+    <div class="modal-btns">
+      <button class="modal-btn cancel" id="prestige-cancel">Not yet</button>
+      <button class="modal-btn confirm" id="prestige-confirm">Warp Now</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="welcome-modal">
+  <div class="modal">
+    <h2>👋 Welcome back!</h2>
+    <p id="welcome-text">Your drones kept mining while you were away.</p>
+    <div class="modal-btns">
+      <button class="modal-btn cancel" id="welcome-close">Nice, let's go</button>
+      <button class="modal-btn confirm" id="welcome-double-btn" style="background:#ffffff;border:2px solid #000000;display:none;">📺 Watch ad to 2x this</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+"use strict";
+
+/* ---------------- Starfield background ---------------- */
+const starfield = document.getElementById('starfield');
+for(let i=0;i<70;i++){
+  const s=document.createElement('div');
+  s.className='star';
+  const size=Math.random()*2+1;
+  s.style.width=size+'px';s.style.height=size+'px';
+  s.style.left=Math.random()*100+'%';s.style.top=Math.random()*100+'%';
+  s.style.animationDelay=(Math.random()*3)+'s';
+  starfield.appendChild(s);
+}
+
+/* ---------------- Sound (WebAudio, no assets needed) ---------------- */
+let audioCtx=null, muted=false;
+function ensureAudio(){ if(!audioCtx){ try{ audioCtx = new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} } }
+function tapSound(){
+  if(muted) return;
+  ensureAudio();
+  if(!audioCtx) return;
+  try{
+    const o=audioCtx.createOscillator();
+    const g=audioCtx.createGain();
+    o.type='sine';
+    o.frequency.value=920;
+    g.gain.value=0.05;
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start();
+    g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.06);
+    o.stop(audioCtx.currentTime + 0.06);
+  }catch(e){}
+}
+
+// CrazyGames technical requirement: browsers suspend AudioContext until a user
+// gesture, and mobile requires this to happen on touchend specifically (click alone
+// isn't enough on some mobile browsers). {once:true} means this only runs on the
+// very first gesture instead of re-checking on every click/tap for the rest of
+// the session.
+function unlockAudioOnce(){
+  ensureAudio();
+  if(audioCtx && audioCtx.state==='suspended') audioCtx.resume();
+}
+document.addEventListener('click', unlockAudioOnce, {once:true});
+document.addEventListener('touchend', unlockAudioOnce, {once:true});
+
+document.getElementById('mute-btn').addEventListener('click', function(){
+  muted=!muted;
+  this.textContent = muted ? '🔇' : '🔊';
+});
+
+/* ---------------- CrazyGames SDK integration ---------------- */
+// Everything here is wrapped in try/catch and environment checks so the game
+// runs identically whether it's on CrazyGames, on your own domain, or opened
+// as a local file — the SDK calls just become safe no-ops off-platform.
+const CG = {
+  ready: false,
+  env: 'disabled',
+  adBlocked: false
+};
+
+// Call this as early as possible — before any heavy asset/game setup — so
+// CrazyGames can measure your real load time (their QA requires reaching
+// gameplay within 20s for externally loaded files).
+function cgLoadingStart(){
+  try{ window.CrazyGames && window.CrazyGames.SDK && window.CrazyGames.SDK.game.sdkGameLoadingStart(); }catch(e){}
+}
+function cgLoadingStop(){
+  try{ window.CrazyGames && window.CrazyGames.SDK && window.CrazyGames.SDK.game.sdkGameLoadingStop(); }catch(e){}
+}
+function cgGameplayStart(){
+  try{ window.CrazyGames && window.CrazyGames.SDK && window.CrazyGames.SDK.game.gameplayStart(); }catch(e){}
+}
+function cgGameplayStop(){
+  try{ window.CrazyGames && window.CrazyGames.SDK && window.CrazyGames.SDK.game.gameplayStop(); }catch(e){}
+}
+
+async function initCrazyGamesSDK(){
+  cgLoadingStart();
+  try{
+    if(window.CrazyGames && window.CrazyGames.SDK){
+      CG.env = await window.CrazyGames.SDK.getEnvironment(); // 'local' | 'crazygames' | 'disabled'
+      CG.ready = true;
+    }
+  }catch(e){
+    // SDK not present (e.g. offline dev, blocked script) — game still runs fine.
+    CG.ready = false;
+  }
+}
+
+// Show a midgame ad. Call this at natural break points (never on death/fail spam).
+// Here it's used on Warp (prestige), which is a clean pause point.
+function cgShowMidgameAd(onDone){
+  if(!CG.ready || CG.env==='disabled' || !window.CrazyGames || CG.adBlocked){ onDone && onDone(); return; }
+  try{
+    cgGameplayStop();
+    window.CrazyGames.SDK.ad.requestAd('midgame', {
+      adStarted: ()=>{},
+      adError: ()=>{ cgGameplayStart(); onDone && onDone(); },
+      adFinished: ()=>{ cgGameplayStart(); onDone && onDone(); }
+    });
+  }catch(e){ cgGameplayStart(); onDone && onDone(); }
+}
+
+// Rewarded ad — only ever triggered by an explicit user action/button, never
+// automatically, per CrazyGames requirements.
+function cgShowRewardedAd(onReward, onFail){
+  if(!CG.ready || CG.env==='disabled' || !window.CrazyGames){ onFail && onFail(); return; }
+  try{
+    cgGameplayStop();
+    window.CrazyGames.SDK.ad.requestAd('rewarded', {
+      adStarted: ()=>{},
+      adError: ()=>{ cgGameplayStart(); onFail && onFail(); },
+      adFinished: ()=>{ cgGameplayStart(); onReward && onReward(); }
+    });
+  }catch(e){ cgGameplayStart(); onFail && onFail(); }
+}
+
+// Sitelock — auto-detects instead of relying on a manual on/off flag, so it
+// can never be forgotten and accidentally shipped disabled.
+// - Local testing (file:// or localhost/127.0.0.1) always works, no matter what.
+// - Any other domain (crazygames.com/.game, or your own preview/staging URL)
+//   is treated as "real" and gets locked to CrazyGames domains only.
+// If you genuinely need to test on a non-CrazyGames staging URL, add its
+// hostname to DEV_HOSTNAME_ALLOWLIST below rather than disabling this block.
+const DEV_HOSTNAME_ALLOWLIST = []; // e.g. ['staging.mystudio.dev']
+function isLocalDev(){
+  const hostname = window.location.hostname;
+  return location.protocol === 'file:' ||
+         hostname === 'localhost' ||
+         hostname === '127.0.0.1' ||
+         hostname === '' ||
+         DEV_HOSTNAME_ALLOWLIST.includes(hostname);
+}
+function isOnCrazyGamesDomain(){
+  const hostname = window.location.hostname;
+  const parts = hostname.split('.');
+  const idx = parts.indexOf('crazygames');
+  return idx !== -1 && idx >= parts.length - 3;
+}
+if(!isLocalDev() && !isOnCrazyGamesDomain()){
+  document.body.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:100vh;color:#94a3b8;font-size:1.2rem;text-align:center;padding:20px;">Available only on CrazyGames</div>';
+}
+
+/* ---------------- Game State ---------------- */
+const SAVE_KEY = 'spaceMinerSaveV3';
+
+const defaultState = {
+  score: 0,
+  totalMined: 0,
+  totalClicks: 0,
+  totalCrits: 0,
+  shards: 0,
+  totalWarps: 0,
+  firstPlayed: Date.now(),
+  lastSeen: Date.now(),
+  upgrades: {
+    click: { level: 1, baseCost: 15 },
+    auto1: { level: 0, baseCost: 50 },
+    auto2: { level: 0, baseCost: 400 },
+    auto3: { level: 0, baseCost: 5000 },
+    auto4: { level: 0, baseCost: 50000 },
+    auto5: { level: 0, baseCost: 600000 },
+    auto6: { level: 0, baseCost: 8000000 },
+    crit:  { level: 0, baseCost: 200 },
+    mult:  { level: 0, baseCost: 1000 },
+    combo: { level: 0, baseCost: 2500 },
+    goldenchance: { level: 0, baseCost: 15000 },
+    autotarget: { level: 0, baseCost: 3000 }
+  },
+  achievements: {},
+  asteroidsCaught: 0,
+  asteroidsMissed: 0,
+  asteroidsAutoCaught: 0,
+  activeRoute: null
+};
+
+let game = JSON.parse(JSON.stringify(defaultState));
+let buyQty = 1; // 1, 10, 25, or 'max'
+let pendingOfflineEarned = 0; // used by the "watch ad to double" welcome-back offer
+
+const UPG_POWER = { auto1: 1, auto2: 8, auto3: 47, auto4: 260, auto5: 1400, auto6: 9000 };
+const UPG_GROWTH = 1.15;
+
+// Safe ceiling well below Number.MAX_SAFE_INTEGER (~9e15) so cost math never
+// overflows to Infinity/NaN during long idle play, and never silently loses
+// precision either.
+const MAX_SAFE_COST = 1e15;
+
+function costFor(u, level){
+  const lvl = (level===undefined) ? u.level : level;
+  const raw = u.baseCost * Math.pow(UPG_GROWTH, lvl);
+  if(!isFinite(raw)) return MAX_SAFE_COST;
+  return Math.floor(Math.min(raw, MAX_SAFE_COST));
+}
+
+// Total cost to buy `qty` levels starting at current level
+function bulkCost(u, qty){
+  let total = 0;
+  for(let i=0;i<qty;i++){
+    total += costFor(u, u.level+i);
+    if(total >= MAX_SAFE_COST){ total = MAX_SAFE_COST; break; }
+  }
+  return total;
+}
+
+// Max levels affordable with current score (capped at 999 for safety)
+function maxAffordable(u){
+  let n=0, total=0, budget=game.score;
+  while(n<999){
+    const c = costFor(u, u.level+n);
+    if(total + c > budget) break;
+    total += c; n++;
+  }
+  return { qty:n, cost: total };
+}
+
+/* ---------------- Achievements ---------------- */
+const ACHIEVEMENTS = [
+  { id:'click10', icon:'👆', name:'Getting Started', desc:'Click 10 times', check: g=>g.totalClicks>=10 },
+  { id:'click250', icon:'💪', name:'Clicker Enthusiast', desc:'Click 250 times', check: g=>g.totalClicks>=250 },
+  { id:'click1000', icon:'🔥', name:'RSI Warning', desc:'Click 1,000 times', check: g=>g.totalClicks>=1000 },
+  { id:'dust100', icon:'🍉', name:'Pocket Change', desc:'Mine 100 total watermelons', check: g=>g.totalMined>=100 },
+  { id:'dust10k', icon:'💰', name:'Watermelon Baron', desc:'Mine 10,000 total watermelons', check: g=>g.totalMined>=10000 },
+  { id:'dust1m', icon:'🏦', name:'Watermelon Tycoon', desc:'Mine 1,000,000 total watermelons', check: g=>g.totalMined>=1000000 },
+  { id:'dust1b', icon:'🌟', name:'Galactic Mogul', desc:'Mine 1,000,000,000 total watermelons', check: g=>g.totalMined>=1000000000 },
+  { id:'drone1', icon:'🤖', name:'First Drone', desc:'Buy 1 Mining Drone', check: g=>g.upgrades.auto1.level>=1 },
+  { id:'drone25', icon:'🛠️', name:'Drone Swarm', desc:'Own 25 Mining Drones', check: g=>g.upgrades.auto1.level>=25 },
+  { id:'rig10', icon:'⚛️', name:'Quantum Leap', desc:'Own 10 Quantum Rigs', check: g=>g.upgrades.auto2.level>=10 },
+  { id:'harvester5', icon:'🛰️', name:'To the Stars', desc:'Own 5 Orbital Harvesters', check: g=>g.upgrades.auto3.level>=5 },
+  { id:'blackhole1', icon:'🕳️', name:'Event Horizon', desc:'Own 1 Black Hole Extractor', check: g=>g.upgrades.auto4.level>=1 },
+  { id:'wormhole1', icon:'🌀', name:'Wormhole Opened', desc:'Own 1 Wormhole Refinery', check: g=>g.upgrades.auto5.level>=1 },
+  { id:'xenarch1', icon:'👽', name:'First Contact', desc:'Own 1 Xenarch Excavator', check: g=>g.upgrades.auto6.level>=1 },
+  { id:'crit1', icon:'✨', name:'Lucky Strike', desc:'Land your first critical click', check: g=>g.totalCrits>=1 },
+  { id:'crit100', icon:'🌠', name:'Critical Mass', desc:'Land 100 critical clicks', check: g=>g.totalCrits>=100 },
+  { id:'combo1', icon:'🔥', name:'Warming Up', desc:'Reach a x1.5 combo', check: g=>(g.maxCombo||0)>=1.5 },
+  { id:'golden1', icon:'🌟', name:'Comet Catcher', desc:'Click a Golden Comet', check: g=>(g.goldenClicks||0)>=1 },
+  { id:'ast1', icon:'☄️', name:'First Catch', desc:'Catch a drifting asteroid', check: g=>(g.asteroidsCaught||0)>=1 },
+  { id:'ast50', icon:'🎯', name:'Sharp Eye', desc:'Catch 50 drifting asteroids', check: g=>(g.asteroidsCaught||0)>=50 },
+  { id:'ast250', icon:'🛡️', name:'Asteroid Ace', desc:'Catch 250 drifting asteroids', check: g=>(g.asteroidsCaught||0)>=250 },
+  { id:'autotarget1', icon:'🤖', name:'Automated Aim', desc:'Buy your first Auto-Targeting Array', check: g=>g.upgrades.autotarget.level>=1 },
+  { id:'gps100', icon:'📈', name:'Passive Income', desc:'Reach 100 watermelons/sec', check: g=>g.gps>=100 },
+  { id:'gps1000', icon:'🚀', name:'Full Automation', desc:'Reach 1,000 watermelons/sec', check: g=>g.gps>=1000 },
+  { id:'gps100k', icon:'⚡', name:'Industrial Complex', desc:'Reach 100,000 watermelons/sec', check: g=>g.gps>=100000 },
+  { id:'warp1', icon:'🌌', name:'First Warp', desc:'Prestige for the first time', check: g=>g.totalWarps>=1 },
+  { id:'warp5', icon:'🪐', name:'Nebula Nomad', desc:'Warp 5 times', check: g=>g.totalWarps>=5 },
+  { id:'shard50', icon:'💎', name:'Shard Collector', desc:'Own 50 Nebula Shards', check: g=>g.shards>=50 },
+  { id:'time30', icon:'⏱️', name:'Committed Miner', desc:'Play for 30 minutes total', check: g=>getPlayMinutes()>=30 }
+];
+document.getElementById('ach-total').textContent = ACHIEVEMENTS.length;
+
+function getPlayMinutes(){
+  return Math.floor((Date.now() - (game.firstPlayed||Date.now())) / 60000) + (game._sessionMinutesBonus||0);
+}
+
+function checkAchievements(){
+  let unlockedCount=0;
+  ACHIEVEMENTS.forEach(a=>{
+    const already = !!game.achievements[a.id];
+    if(!already && a.check(game)){
+      game.achievements[a.id]=true;
+      showToast('🏆 Achievement: '+a.name);
+    }
+    if(game.achievements[a.id]) unlockedCount++;
+  });
+  document.getElementById('ach-count').textContent = unlockedCount;
+}
+
+function renderAchievements(){
+  const grid=document.getElementById('ach-grid');
+  grid.innerHTML='';
+  ACHIEVEMENTS.forEach(a=>{
+    const unlocked=!!game.achievements[a.id];
+    const div=document.createElement('div');
+    div.className='ach'+(unlocked?' unlocked':'');
+    div.innerHTML = `<div class="ach-icon">${unlocked?a.icon:'🔒'}</div><div class="ach-name">${unlocked?a.name:'???'}</div><div class="ach-desc">${unlocked?a.desc:'Locked'}</div>`;
+    grid.appendChild(div);
+  });
+}
+
+/* ---------------- Toast ---------------- */
+let toastTimer=null;
+function showToast(msg){
+  const t=document.getElementById('toast');
+  t.textContent=msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>t.classList.remove('show'), 2600);
+}
+
+/* ---------------- Number formatting ---------------- */
+function fmt(n){
+  n = Math.floor(n);
+  if(n < 1000) return n.toString();
+  const units=['','K','M','B','T','Qa','Qi','Sx','Sp','Oc'];
+  let unitIndex=0;
+  let val=n;
+  while(val>=1000 && unitIndex<units.length-1){
+    val/=1000; unitIndex++;
+  }
+  return val.toFixed(val<10?2:(val<100?1:0)) + units[unitIndex];
+}
+
+/* ---------------- Multiplier ---------------- */
+const ROUTES = [
+  { id:'ion',    icon:'⚡', name:'Ion Belt',       desc:'+40% all production, -15% drone auto-catch chance', gpsMult:1.40, clickMult:1.40, autoTargetMult:0.85 },
+  { id:'quiet',  icon:'🌙', name:'Quiet Sector',    desc:'+10% all production, no downside',                   gpsMult:1.10, clickMult:1.10, autoTargetMult:1.00 },
+  { id:'rich',   icon:'💎', name:'Crystal Field',   desc:'+70% click power, -20% drone production',            gpsMult:0.80, clickMult:1.70, autoTargetMult:1.00 },
+  { id:'swarm',  icon:'🤖', name:'Drone Corridor',  desc:'+50% drone production, -20% click power',            gpsMult:1.50, clickMult:0.80, autoTargetMult:1.00 },
+  { id:'hunter', icon:'🎯', name:'Asteroid Belt',   desc:'+35% drone auto-catch chance, +15% all production',  gpsMult:1.15, clickMult:1.15, autoTargetMult:1.35 }
+];
+
+function currentRoute(){
+  return ROUTES.find(r=>r.id===game.activeRoute) || null;
+}
+
+function globalMultiplier(){
+  const shardMult = 1 + game.shards*0.02;
+  const fusionMult = 1 + game.upgrades.mult.level*0.10;
+  return shardMult * fusionMult;
+}
+
+function comboMultiplier(){
+  if(game.upgrades.combo.level<=0) return 1;
+  const cap = Math.min(0.5, game.upgrades.combo.level*0.05); // up to +50%
+  const ratio = Math.min(1, (game.comboStreak||0)/20);
+  return 1 + cap*ratio;
+}
+
+function recalcClickPower(){
+  const route = currentRoute();
+  const routeMult = route ? route.clickMult : 1;
+  return (1 + (game.upgrades.click.level-1)) * globalMultiplier() * comboMultiplier() * routeMult;
+}
+function recalcGps(){
+  let base=0;
+  for(const key in UPG_POWER){
+    base += game.upgrades[key].level * UPG_POWER[key];
+  }
+  const route = currentRoute();
+  const routeMult = route ? route.gpsMult : 1;
+  return base * globalMultiplier() * routeMult * hazardPenaltyMult();
+}
+function critChance(){
+  return Math.min(game.upgrades.crit.level*0.02, 0.5);
+}
+
+/* ---------------- DOM refs ---------------- */
+const scoreEl=document.getElementById('score');
+const gpsEl=document.getElementById('gps');
+const multTag=document.getElementById('mult-tag');
+const critTag=document.getElementById('crit-tag');
+const cookieBtn=document.getElementById('cookie-btn');
+const clickerZone=document.getElementById('clicker-zone');
+const shardCountEl=document.getElementById('shard-count');
+const warpCountEl=document.getElementById('warp-count');
+const comboBarWrap=document.getElementById('combo-bar-wrap');
+const comboBarFill=document.getElementById('combo-bar-fill');
+const comboLabel=document.getElementById('combo-label');
+
+let uiScheduled = false;
+function requestUIUpdate(){
+  if(uiScheduled) return;
+  uiScheduled = true;
+  requestAnimationFrame(()=>{ uiScheduled = false; updateUI(); });
+}
+
+let activeParticles = 0;
+let activeFloatingTexts = 0;
+const MAX_PARTICLES = 18;
+const MAX_FLOATING_TEXTS = 4;
+
+/* ---------------- Save / Load ----------------
+   Uses the CrazyGames Data SaveModule when running on-platform (their iframe
+   sandbox can restrict/wipe localStorage), falling back to localStorage
+   everywhere else (local dev, own domain). */
+function cgHasDataModule(){
+  return !!(CG.ready && CG.env!=='disabled' && window.CrazyGames && window.CrazyGames.SDK && window.CrazyGames.SDK.data);
+}
+
+async function saveGame(){
+  game.lastSeen = Date.now();
+  const payload = JSON.stringify(game);
+  try{
+    if(cgHasDataModule()){
+      await window.CrazyGames.SDK.data.setItem(SAVE_KEY, payload);
+    } else {
+      localStorage.setItem(SAVE_KEY, payload);
+    }
+    // Always keep a localStorage mirror as a safety net, even when the
+    // Data Module succeeds, in case it's ever unavailable on next load.
+    try{ localStorage.setItem(SAVE_KEY, payload); }catch(e3){}
+  }catch(e){
+    console.warn('Save failed', e);
+    try{ localStorage.setItem(SAVE_KEY, payload); }catch(e2){}
+  }
+}
+
+async function loadGame(){
+  let raw = null;
+  try{
+    if(cgHasDataModule()){
+      raw = await window.CrazyGames.SDK.data.getItem(SAVE_KEY);
+    }
+    if(!raw){
+      raw = localStorage.getItem(SAVE_KEY);
+    }
+  }catch(e){
+    try{ raw = localStorage.getItem(SAVE_KEY); }catch(e2){}
+  }
+  try{
+    if(!raw) return;
+    const saved = JSON.parse(raw);
+    game = Object.assign(JSON.parse(JSON.stringify(defaultState)), saved);
+    // deep-merge upgrades to survive future new upgrades
+    for(const key in defaultState.upgrades){
+      game.upgrades[key] = Object.assign({}, defaultState.upgrades[key], saved.upgrades ? saved.upgrades[key] : {});
+    }
+    game.achievements = saved.achievements || {};
+
+    // Offline progress
+    const now = Date.now();
+    const away = Math.max(0, now - (saved.lastSeen || now));
+    const awaySeconds = Math.min(away/1000, 60*60*8); // cap at 8 hours
+    if(awaySeconds > 15){
+      const gps = recalcGps();
+      const earned = gps * awaySeconds * 0.5; // 50% efficiency while away
+      if(earned > 0){
+        game.score += earned;
+        game.totalMined += earned;
+        const mins = Math.floor(awaySeconds/60);
+        document.getElementById('welcome-text').innerHTML =
+          `While you were away for <b>${mins<1?'a few seconds':mins+' min'}</b>, your automation mined<br><span class="big">+${fmt(earned)} watermelons</span>`;
+        document.getElementById('welcome-modal').classList.add('open');
+        pendingOfflineEarned = earned;
+        document.getElementById('welcome-double-btn').style.display = (CG.ready && CG.env!=='disabled') ? 'inline-block' : 'none';
+      }
+    }
+  }catch(e){ console.warn('Load failed', e); }
+}
+
+/* ---------------- Buy mode toggle ---------------- */
+document.getElementById('buy-mode-toggle').addEventListener('click', (e)=>{
+  const btn = e.target.closest('.buy-mode-btn');
+  if(!btn) return;
+  document.querySelectorAll('.buy-mode-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  const q = btn.dataset.qty;
+  buyQty = (q==='max') ? 'max' : parseInt(q,10);
+  updateUI();
+});
+
+/* ---------------- Buy Upgrade ---------------- */
+const upgradeConfig = [
+  {key:'click', btn:'upg-click', lvl:'lvl-click', cost:'cost-click', qty:'qty-click'},
+  {key:'auto1', btn:'upg-auto1', lvl:'lvl-auto1', cost:'cost-auto1', qty:'qty-auto1'},
+  {key:'auto2', btn:'upg-auto2', lvl:'lvl-auto2', cost:'cost-auto2', qty:'qty-auto2'},
+  {key:'auto3', btn:'upg-auto3', lvl:'lvl-auto3', cost:'cost-auto3', qty:'qty-auto3'},
+  {key:'auto4', btn:'upg-auto4', lvl:'lvl-auto4', cost:'cost-auto4', qty:'qty-auto4'},
+  {key:'auto5', btn:'upg-auto5', lvl:'lvl-auto5', cost:'cost-auto5', qty:'qty-auto5'},
+  {key:'auto6', btn:'upg-auto6', lvl:'lvl-auto6', cost:'cost-auto6', qty:'qty-auto6'},
+  {key:'crit',  btn:'upg-crit',  lvl:'lvl-crit',  cost:'cost-crit',  qty:'qty-crit'},
+  {key:'mult',  btn:'upg-mult',  lvl:'lvl-mult',  cost:'cost-mult',  qty:'qty-mult'},
+  {key:'combo', btn:'upg-combo', lvl:'lvl-combo', cost:'cost-combo', qty:'qty-combo'},
+  {key:'goldenchance', btn:'upg-goldenchance', lvl:'lvl-goldenchance', cost:'cost-goldenchance', qty:'qty-goldenchance'},
+  {key:'autotarget', btn:'upg-autotarget', lvl:'lvl-autotarget', cost:'cost-autotarget', qty:'qty-autotarget'}
+];
+
+// Cache each upgrade row's DOM nodes and last-rendered values once, instead
+// of calling document.getElementById(...) for every field on every tick
+// (this ran up to ~10x/sec during active idle production and was the real
+// source of the lag — not the decorative effects).
+upgradeConfig.forEach(cfg=>{
+  cfg.el = {
+    btn: document.getElementById(cfg.btn),
+    lvl: document.getElementById(cfg.lvl),
+    cost: document.getElementById(cfg.cost),
+    qty: document.getElementById(cfg.qty)
+  };
+  cfg.last = { lvl:null, cost:null, qty:null, affordable:null };
+});
+
+upgradeConfig.forEach(cfg=>{
+  cfg.el.btn.addEventListener('click', ()=>{
+    const u = game.upgrades[cfg.key];
+    let qty = buyQty;
+    let cost;
+    if(qty==='max'){
+      const m = maxAffordable(u);
+      qty = m.qty;
+      cost = m.cost;
+      if(qty<=0){ return; }
+    } else {
+      cost = bulkCost(u, qty);
+    }
+    if(game.score >= cost && qty>0){
+      game.score -= cost;
+      u.level += qty;
+      updateUI();
+      checkAchievements();
+      saveGame();
+    }
+  });
+});
+
+/* ---------------- Clicking ---------------- */
+let comboResetTimer = null;
+
+cookieBtn.addEventListener('click', (e)=>{
+  // Combo tracking (only relevant once Overclock Chip owned)
+  if(game.upgrades.combo.level>0){
+    game.comboStreak = (game.comboStreak||0) + 1;
+    game.maxCombo = Math.max(game.maxCombo||1, 1+Math.min(0.5,game.upgrades.combo.level*0.05)*Math.min(1,game.comboStreak/20));
+    clearTimeout(comboResetTimer);
+    comboResetTimer = setTimeout(()=>{ game.comboStreak = 0; updateComboBar(); }, 1200);
+  }
+
+  const power = recalcClickPower();
+  const isCrit = Math.random() < critChance();
+  const gained = isCrit ? power*5 : power;
+
+  game.score += gained;
+  game.totalMined += gained;
+  game.totalClicks++;
+  if(isCrit) game.totalCrits++;
+
+  createFloatingText(e, (isCrit?'CRIT +':'+')+fmt(gained), isCrit);
+  spawnParticles(e, isCrit);
+  tapSound();
+  if(isCrit){
+    document.body.classList.remove('shake');
+    void document.body.offsetWidth;
+    document.body.classList.add('shake');
+  }
+
+  // 3D punch feedback
+  cookieBtn.style.animation = 'none';
+  void cookieBtn.offsetWidth;
+  cookieBtn.style.animation = '';
+  cookieBtn.style.transform = `rotateX(${(Math.random()*10-5).toFixed(1)}deg) rotateY(${(Math.random()*16-8).toFixed(1)}deg) scale(.88) translateZ(-14px)`;
+  setTimeout(()=>{ cookieBtn.style.transform=''; }, 140);
+
+  if(isCrit){
+    critTag.textContent = '✨ Critical hit!';
+    setTimeout(()=>{ critTag.textContent='\u00A0'; }, 900);
+  }
+
+  updateComboBar();
+  requestUIUpdate();
+  checkAchievements();
+});
+
+function updateComboBar(){
+  if(game.upgrades.combo.level<=0){
+    comboBarWrap.classList.remove('active');
+    return;
+  }
+  comboBarWrap.classList.add('active');
+  const streak = game.comboStreak||0;
+  const pct = Math.min(100, (streak/20)*100);
+  comboBarFill.style.width = pct+'%';
+  const mult = comboMultiplier();
+  comboLabel.textContent = `Combo x${mult.toFixed(2)}`;
+}
+
+/* ---------------- Golden Comet ---------------- */
+let goldenTimer = null;
+function scheduleGoldenComet(){
+  clearTimeout(goldenTimer);
+  if(game.upgrades.goldenchance.level<=0) return;
+  // Spawn interval: more levels = more frequent, between ~25s and ~90s
+  const level = game.upgrades.goldenchance.level;
+  const minGap = Math.max(20000, 90000 - level*4000);
+  const delay = minGap + Math.random()*30000;
+  goldenTimer = setTimeout(spawnGoldenComet, delay);
+}
+
+function spawnGoldenComet(){
+  if(!document.getElementById('game-panel') || document.getElementById('game-panel').style.display==='none'){
+    scheduleGoldenComet();
+    return;
+  }
+  const zoneRect = clickerZone.getBoundingClientRect();
+  const size = 44;
+  const x = Math.random()*(zoneRect.width - size*2) + size;
+  const y = Math.random()*(zoneRect.height - size*2) + size*0.6;
+
+  const comet = document.createElement('button');
+  comet.textContent = '🌟';
+  comet.style.position='absolute';
+  comet.style.left = x+'px';
+  comet.style.top = y+'px';
+  comet.style.fontSize = size+'px';
+  comet.style.background='transparent';
+  comet.style.border='none';
+  comet.style.cursor='pointer';
+  comet.style.zIndex=6;
+  comet.style.filter='drop-shadow(0 0 12px rgba(250,204,21,.8))';
+  comet.style.animation='floatUp 8s linear forwards';
+  comet.setAttribute('aria-label','Golden Comet');
+
+  let claimed = false;
+  comet.addEventListener('click', (ev)=>{
+    ev.stopPropagation();
+    if(claimed) return;
+    claimed = true;
+    const gps = recalcGps();
+    const bonus = Math.max(50, gps*20 + recalcClickPower()*50);
+    game.score += bonus;
+    game.totalMined += bonus;
+    game.goldenClicks = (game.goldenClicks||0)+1;
+    createFloatingText({clientX: ev.clientX, clientY: ev.clientY}, 'GOLDEN +'+fmt(bonus), true);
+    spawnParticles({clientX: ev.clientX, clientY: ev.clientY}, true);
+    showToast('🌟 Golden Comet! +'+fmt(bonus)+' watermelons');
+    comet.remove();
+    updateUI();
+    checkAchievements();
+    saveGame();
+  });
+
+  clickerZone.appendChild(comet);
+  setTimeout(()=>{ if(!claimed) comet.remove(); }, 8000);
+  scheduleGoldenComet();
+}
+
+/* ---------------- Drifting Asteroids ----------------
+   Core differentiator from a plain idle clicker: asteroids drift across the
+   mining zone on their own, independent of the main core, and must be
+   actively caught within a short window. Auto-Targeting Array lets
+   automation catch a percentage of the ones you miss, so manual play and
+   automation each earn through this mechanic in different ways. */
+let asteroidTimer = null;
+let activeAsteroidCount = 0;
+const MAX_ACTIVE_ASTEROIDS = 2;
+
+function autoTargetChance(){
+  // +6% per level, capped at 70% so active play always has an edge.
+  const base = Math.min(0.70, (game.upgrades.autotarget.level||0) * 0.06);
+  const route = currentRoute();
+  return route ? Math.min(0.85, base * route.autoTargetMult) : base;
+}
+
+function scheduleAsteroid(){
+  clearTimeout(asteroidTimer);
+  const delay = 5000 + Math.random()*5000; // every 5-10s
+  asteroidTimer = setTimeout(spawnAsteroid, delay);
+}
+
+function asteroidValue(isRich){
+  const gps = recalcGps();
+  const power = recalcClickPower();
+  const base = Math.max(3, power*3 + gps*1.5);
+  return isRich ? base*4 : base;
+}
+
+function spawnAsteroid(){
+  const panelHidden = !document.getElementById('game-panel') || document.getElementById('game-panel').style.display==='none';
+  if(panelHidden || activeAsteroidCount >= MAX_ACTIVE_ASTEROIDS){
+    scheduleAsteroid();
+    return;
+  }
+
+  const isRich = Math.random() < 0.22;
+  const zoneRect = clickerZone.getBoundingClientRect();
+  const size = isRich ? 34 : 28;
+
+  // Random drift path from one side of the zone toward the other.
+  const startEdge = Math.floor(Math.random()*4);
+  const pad = 20;
+  const w = zoneRect.width, h = zoneRect.height;
+  let x0,y0,x1,y1;
+  if(startEdge===0){ x0=-pad; y0=Math.random()*h; x1=w+pad; y1=Math.random()*h; }
+  else if(startEdge===1){ x0=w+pad; y0=Math.random()*h; x1=-pad; y1=Math.random()*h; }
+  else if(startEdge===2){ x0=Math.random()*w; y0=-pad; x1=Math.random()*w; y1=h+pad; }
+  else { x0=Math.random()*w; y0=h+pad; x1=Math.random()*w; y1=-pad; }
+
+  const asteroid = document.createElement('button');
+  asteroid.className = 'asteroid-btn' + (isRich ? ' rich' : '');
+  asteroid.textContent = isRich ? '🍉' : '🍈';
+  asteroid.style.fontSize = size+'px';
+  asteroid.style.left = '0px';
+  asteroid.style.top = '0px';
+  asteroid.style.setProperty('--ax0', x0+'px');
+  asteroid.style.setProperty('--ay0', y0+'px');
+  asteroid.style.setProperty('--ax1', x1+'px');
+  asteroid.style.setProperty('--ay1', y1+'px');
+  const travelMs = 4200 + Math.random()*1800;
+  asteroid.style.animationDuration = travelMs+'ms';
+  asteroid.setAttribute('aria-label', isRich ? 'Rich Asteroid' : 'Asteroid');
+
+  let resolved = false;
+  activeAsteroidCount++;
+
+  function finish(){
+    if(resolved) return;
+    resolved = true;
+    activeAsteroidCount--;
+    asteroid.remove();
+  }
+
+  asteroid.addEventListener('click', (ev)=>{
+    ev.stopPropagation();
+    if(resolved) return;
+    const bonus = asteroidValue(isRich);
+    game.score += bonus;
+    game.totalMined += bonus;
+    game.asteroidsCaught = (game.asteroidsCaught||0)+1;
+    createFloatingText({clientX: ev.clientX, clientY: ev.clientY}, '+'+fmt(bonus), isRich);
+    spawnParticles({clientX: ev.clientX, clientY: ev.clientY}, isRich);
+    tapSound();
+    updateAsteroidStat();
+    updateUI();
+    checkAchievements();
+    finish();
+  });
+
+  // Auto-Targeting Array: gives automation a chance to catch it partway
+  // through the drift if the player hasn't caught it yet.
+  const chance = autoTargetChance();
+  if(chance > 0){
+    setTimeout(()=>{
+      if(resolved || chance<=0) return;
+      if(Math.random() < chance){
+        const bonus = asteroidValue(isRich) * 0.6; // auto-catch earns less than a manual catch
+        game.score += bonus;
+        game.totalMined += bonus;
+        game.asteroidsCaught = (game.asteroidsCaught||0)+1;
+        game.asteroidsAutoCaught = (game.asteroidsAutoCaught||0)+1;
+        updateAsteroidStat();
+        updateUI();
+        checkAchievements();
+        finish();
+      }
+    }, travelMs*0.55);
+  }
+
+  asteroid.addEventListener('animationend', ()=>{
+    if(!resolved){
+      game.asteroidsMissed = (game.asteroidsMissed||0)+1;
+      finish();
+    }
+  });
+
+  clickerZone.appendChild(asteroid);
+  scheduleAsteroid();
+}
+
+function updateAsteroidStat(){
+  const el = document.getElementById('asteroids-caught');
+  if(el) el.textContent = fmt(game.asteroidsCaught||0);
+}
+
+// Rewarded ad is repeatable on a short, clearly-shown cooldown — some players
+// genuinely want to keep watching for the bonus, so we let them, without making
+// it spammable enough to feel like a slot machine.
+const WATCHAD_COOLDOWN_MS = 60000;
+let watchAdReadyAt = 0;
+const watchAdBtn = document.getElementById('upg-watchad');
+const watchAdDesc = document.getElementById('watchad-desc');
+const watchAdCta = document.getElementById('watchad-cta');
+const watchAdDefaultDesc = watchAdDesc.textContent;
+
+function updateWatchAdButton(){
+  const remaining = watchAdReadyAt - Date.now();
+  if(remaining > 0){
+    const secs = Math.ceil(remaining/1000);
+    watchAdBtn.disabled = true;
+    watchAdCta.textContent = secs+'s';
+    watchAdDesc.textContent = 'Next free bonus video ready in '+secs+'s';
+  } else {
+    watchAdBtn.disabled = false;
+    watchAdCta.textContent = 'Watch';
+    watchAdDesc.textContent = watchAdDefaultDesc;
+  }
+}
+setInterval(updateWatchAdButton, 500);
+
+watchAdBtn.addEventListener('click', ()=>{
+  if(Date.now() < watchAdReadyAt) return;
+  cgShowRewardedAd(
+    ()=>{
+      // Reward granted only after the ad actually finishes.
+      const gps = recalcGps();
+      const bonus = Math.max(100, gps*30 + recalcClickPower()*80);
+      game.score += bonus;
+      game.totalMined += bonus;
+      showToast('📺 Bonus! +'+fmt(bonus)+' watermelons — watch again in '+(WATCHAD_COOLDOWN_MS/1000)+'s');
+      watchAdReadyAt = Date.now() + WATCHAD_COOLDOWN_MS;
+      updateWatchAdButton();
+      updateUI();
+      checkAchievements();
+      saveGame();
+    },
+    ()=>{
+      // No ad available off-platform / ad failed — still give a small consolation
+      // bonus so the button isn't a dead end during local testing.
+      if(!CG.ready || CG.env==='disabled'){
+        showToast('Ads only available on CrazyGames — try it once published!');
+      }
+    }
+  );
+});
+
+// Auto-save clicks periodically instead of every click (perf)
+setInterval(()=>{ saveGame(); }, 8000);
+
+function createFloatingText(e, text, isCrit){
+  if(activeFloatingTexts >= MAX_FLOATING_TEXTS) return;
+  activeFloatingTexts++;
+  const zoneRect = clickerZone.getBoundingClientRect();
+  const clientX = e.clientX || (zoneRect.left+zoneRect.width/2);
+  const clientY = e.clientY || (zoneRect.top+zoneRect.height/2);
+  const x = clientX - zoneRect.left + (Math.random()*40-20);
+  const y = clientY - zoneRect.top;
+
+  const el=document.createElement('div');
+  el.className='floating-text'+(isCrit?' crit':'');
+  el.innerText=text;
+  el.style.left=x+'px';
+  el.style.top=y+'px';
+  clickerZone.appendChild(el);
+  setTimeout(()=>{
+    el.remove();
+    activeFloatingTexts = Math.max(0, activeFloatingTexts-1);
+  },900);
+}
+
+function spawnParticles(e, isCrit){
+  if(activeParticles >= MAX_PARTICLES) return;
+  const zoneRect = clickerZone.getBoundingClientRect();
+  const clientX = e.clientX || (zoneRect.left+zoneRect.width/2);
+  const clientY = e.clientY || (zoneRect.top+zoneRect.height/2);
+  const cx = clientX - zoneRect.left;
+  const cy = clientY - zoneRect.top;
+  const count = isCrit?10:5;
+  const colors = isCrit? ['#facc15','#fde68a','#fbbf24'] : ['#38bdf8','#a78bfa','#818cf8'];
+
+  for(let i=0;i<count && activeParticles < MAX_PARTICLES;i++){
+    activeParticles++;
+    const p=document.createElement('div');
+    p.className='particle';
+    const size=Math.random()*6+3;
+    p.style.width=size+'px';p.style.height=size+'px';
+    p.style.background=colors[Math.floor(Math.random()*colors.length)];
+    p.style.left=cx+'px';p.style.top=cy+'px';
+    clickerZone.appendChild(p);
+
+    const angle = Math.random()*Math.PI*2;
+    const dist = Math.random()*80+30;
+    const dx = Math.cos(angle)*dist;
+    const dy = Math.sin(angle)*dist;
+
+    p.animate([
+      { transform:'translate(0,0) scale(1)', opacity:1 },
+      { transform:`translate(${dx}px, ${dy}px) scale(0)`, opacity:0 }
+    ], { duration: 600+Math.random()*300, easing:'ease-out' });
+
+    setTimeout(()=>{
+      p.remove();
+      activeParticles = Math.max(0, activeParticles-1);
+    }, 900);
+  }
+}
+
+
+/* ---------------- Prestige (Warp) ---------------- */
+function shardsForCurrentRun(){
+  // Based on total mined this run
+  return Math.floor(Math.sqrt(game.totalMined / 100000));
+}
+
+let selectedRouteId = null;
+function renderRouteOptions(){
+  const wrap = document.getElementById('route-options');
+  wrap.innerHTML = '';
+  // 3 random routes each warp, so route choice stays fresh run to run.
+  const shuffled = [...ROUTES].sort(()=>Math.random()-0.5).slice(0,3);
+  selectedRouteId = shuffled[0].id; // default to first so a choice is always locked in
+  shuffled.forEach(r=>{
+    const opt = document.createElement('div');
+    opt.className = 'route-opt' + (r.id===selectedRouteId ? ' selected' : '');
+    opt.innerHTML = `<div class="route-name">${r.icon} ${r.name}</div><div class="route-desc">${r.desc}</div>`;
+    opt.addEventListener('click', ()=>{
+      selectedRouteId = r.id;
+      wrap.querySelectorAll('.route-opt').forEach(el=>el.classList.remove('selected'));
+      opt.classList.add('selected');
+    });
+    wrap.appendChild(opt);
+  });
+}
+
+document.getElementById('prestige-topbtn').addEventListener('click', ()=>{
+  const preview = shardsForCurrentRun();
+  document.getElementById('shard-preview').textContent = preview;
+  renderRouteOptions();
+  document.getElementById('prestige-modal').classList.add('open');
+});
+document.getElementById('prestige-cancel').addEventListener('click', ()=>{
+  document.getElementById('prestige-modal').classList.remove('open');
+});
+document.getElementById('prestige-confirm').addEventListener('click', ()=>{
+  const gained = shardsForCurrentRun();
+  if(gained <= 0){
+    showToast('Mine at least 100,000 total watermelons to earn shards.');
+    document.getElementById('prestige-modal').classList.remove('open');
+    return;
+  }
+  document.getElementById('prestige-modal').classList.remove('open');
+
+  function doWarp(){
+    game.shards += gained;
+    game.totalWarps++;
+    game.score = 0;
+    game.comboStreak = 0;
+    for(const key in game.upgrades){
+      game.upgrades[key].level = defaultState.upgrades[key].level;
+    }
+    game.activeRoute = selectedRouteId || null; // applies for the run that's about to start
+    showToast(`🌌 Warped! +${gained} Nebula Shards`);
+    updateUI();
+    checkAchievements();
+    saveGame();
+    scheduleGoldenComet();
+  }
+
+  // Warp is a clean, player-initiated pause point — good spot for a midgame ad.
+  // On non-CrazyGames environments this resolves instantly with no ad shown.
+  cgShowMidgameAd(doWarp);
+});
+
+/* ---------------- Scroll cue for upgrades list ---------------- */
+(function(){
+  const section = document.getElementById('upgrades-section');
+  const cue = document.getElementById('scroll-cue');
+  function refreshCue(){
+    const hasMoreBelow = section.scrollHeight - section.scrollTop - section.clientHeight > 12;
+    cue.classList.toggle('hidden', !hasMoreBelow);
+  }
+  section.addEventListener('scroll', refreshCue);
+  window.addEventListener('resize', refreshCue);
+  // Re-check after layout/content settles (fonts, images, first paint).
+  setTimeout(refreshCue, 300);
+  new ResizeObserver(refreshCue).observe(section);
+})();
+
+/* ---------------- Panels / tabs ---------------- */
+const panels = { game: document.getElementById('game-panel'), achievements: document.getElementById('achievements-panel'), stats: document.getElementById('stats-panel') };
+document.querySelectorAll('.top-btn[data-panel]').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    document.querySelectorAll('.top-btn[data-panel]').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    Object.keys(panels).forEach(k=>{
+      if(k==='game'){
+        panels[k].style.display = (k===btn.dataset.panel) ? 'flex' : 'none';
+      } else {
+        panels[k].classList.toggle('open', k===btn.dataset.panel);
+      }
+    });
+    if(btn.dataset.panel==='achievements') renderAchievements();
+    if(btn.dataset.panel==='stats') updateStatsPanel();
+  });
+});
+
+document.getElementById('welcome-close').addEventListener('click', ()=>{
+  document.getElementById('welcome-modal').classList.remove('open');
+});
+
+document.getElementById('welcome-double-btn').addEventListener('click', function(){
+  const btn = this;
+  btn.disabled = true;
+  cgShowRewardedAd(
+    ()=>{
+      // Reward granted only after the ad actually finishes.
+      const bonus = pendingOfflineEarned;
+      game.score += bonus;
+      game.totalMined += bonus;
+      showToast('📺 Doubled! +'+fmt(bonus)+' watermelons');
+      updateUI();
+      checkAchievements();
+      saveGame();
+      document.getElementById('welcome-modal').classList.remove('open');
+    },
+    ()=>{ btn.disabled = false; }
+  );
+});
+
+/* Topbar "watch video for bonus" — player-initiated, cooldown-gated so it
+   can't be spammed for repeated ad requests. */
+let lastBonusVideoTime = 0;
+const BONUS_VIDEO_COOLDOWN_MS = 60000; // 60s between watches
+
+function updateBonusVideoBtn(){
+  const btn = document.getElementById('bonus-video-btn');
+  const elapsed = Date.now() - lastBonusVideoTime;
+  if(elapsed < BONUS_VIDEO_COOLDOWN_MS){
+    btn.disabled = true;
+    const secsLeft = Math.ceil((BONUS_VIDEO_COOLDOWN_MS - elapsed)/1000);
+    btn.textContent = `📺 Bonus in ${secsLeft}s`;
+  } else {
+    btn.disabled = false;
+    btn.textContent = '📺 Watch Video for Bonus';
+  }
+}
+setInterval(updateBonusVideoBtn, 1000);
+
+document.getElementById('bonus-video-btn').addEventListener('click', function(){
+  const btn = this;
+  if(btn.disabled) return;
+  btn.disabled = true;
+  cgShowRewardedAd(
+    ()=>{
+      // Reward granted only after the ad actually finishes.
+      const gps = recalcGps();
+      const bonus = Math.max(gps * 30, game.clickPower * 20); // ~30s of production, or a solid click-based fallback if idle
+      game.score += bonus;
+      game.totalMined += bonus;
+      lastBonusVideoTime = Date.now();
+      showToast('📺 Bonus! +'+fmt(bonus)+' watermelons');
+      updateUI();
+      checkAchievements();
+      saveGame();
+      updateBonusVideoBtn();
+    },
+    ()=>{ btn.disabled = false; updateBonusVideoBtn(); }
+  );
+});
+
+/* ---------------- Hazard Events (prototype) ----------------
+   Periodic solar flare warnings that require an active response: click the
+   warning banner within the window to shield your drones for free, or let
+   it expire and take a temporary GPS penalty. Idle players still feel some
+   effect; active players can avoid it entirely. */
+let hazardTimer = null;
+let hazardActive = false;
+let hazardPenaltyTimer = null;
+let hazardPenaltyUntil = 0;
+const HAZARD_PENALTY_MULT = 0.80; // -20% GPS while active
+const HAZARD_PENALTY_MS = 45000;
+const HAZARD_RESPONSE_MS = 6000;
+
+function scheduleHazard(){
+  clearTimeout(hazardTimer);
+  const delay = 60000 + Math.random()*60000; // every 60-120s
+  hazardTimer = setTimeout(triggerHazard, delay);
+}
+
+function triggerHazard(){
+  const panelHidden = !document.getElementById('game-panel') || document.getElementById('game-panel').style.display==='none';
+  if(panelHidden || hazardActive){ scheduleHazard(); return; }
+
+  hazardActive = true;
+  const banner = document.getElementById('hazard-banner');
+  banner.style.display = 'flex';
+  banner.classList.add('show');
+  let resolved = false;
+
+  const fill = document.getElementById('hazard-timer-fill');
+  fill.style.transition = 'none';
+  fill.style.transform = 'scaleX(1)';
+  void fill.offsetWidth;
+  fill.style.transition = `transform ${HAZARD_RESPONSE_MS}ms linear`;
+  fill.style.transform = 'scaleX(0)';
+
+  function closeBanner(){
+    banner.classList.remove('show');
+    setTimeout(()=>{ banner.style.display='none'; }, 200);
+  }
+
+  function shield(){
+    if(resolved) return;
+    resolved = true;
+    hazardActive = false;
+    closeBanner();
+    showToast('🛡️ Shields up! Drones protected from the flare.');
+    scheduleHazard();
+  }
+
+  document.getElementById('hazard-shield-btn').onclick = shield;
+
+  setTimeout(()=>{
+    if(resolved) return;
+    resolved = true;
+    hazardActive = false;
+    closeBanner();
+    hazardPenaltyUntil = Date.now() + HAZARD_PENALTY_MS;
+    clearTimeout(hazardPenaltyTimer);
+    hazardPenaltyTimer = setTimeout(()=>{ hazardPenaltyUntil = 0; updateUI(); }, HAZARD_PENALTY_MS);
+    showToast('☀️ Solar flare hit! Drone output -20% for 45s.');
+    updateUI();
+    scheduleHazard();
+  }, HAZARD_RESPONSE_MS);
+}
+
+function hazardPenaltyMult(){
+  return (hazardPenaltyUntil && Date.now() < hazardPenaltyUntil) ? HAZARD_PENALTY_MULT : 1;
+}
+
+/* ---------------- Stats panel ---------------- */
+function updateStatsPanel(){
+  document.getElementById('stat-total').textContent = fmt(game.totalMined);
+  document.getElementById('stat-current').textContent = fmt(game.score);
+  document.getElementById('stat-clicks').textContent = game.totalClicks.toLocaleString();
+  document.getElementById('stat-crits').textContent = game.totalCrits.toLocaleString();
+  document.getElementById('stat-gps').textContent = fmt(game.gps||0);
+  document.getElementById('stat-shards').textContent = game.shards;
+  document.getElementById('stat-warps').textContent = game.totalWarps;
+  const mins = getPlayMinutes();
+  document.getElementById('stat-time').textContent = mins < 60 ? mins+'m' : Math.floor(mins/60)+'h '+(mins%60)+'m';
+}
+
+/* ---------------- Main UI update ---------------- */
+const routeTagEl = document.getElementById('route-tag');
+let lastRouteId = undefined;
+
+function updateUI(){
+  game.clickPower = recalcClickPower();
+  game.gps = recalcGps();
+
+  scoreEl.textContent = fmt(game.score);
+  gpsEl.textContent = fmt(game.gps);
+  const multPct = Math.round((globalMultiplier()-1)*100);
+  multTag.textContent = multPct>0 ? `(+${multPct}%)` : '';
+  shardCountEl.textContent = game.shards;
+  warpCountEl.textContent = game.totalWarps;
+
+  if(lastRouteId !== game.activeRoute){
+    const route = currentRoute();
+    if(route){
+      routeTagEl.style.display = '';
+      routeTagEl.textContent = `${route.icon} ${route.name} route active`;
+    } else {
+      routeTagEl.style.display = 'none';
+    }
+    lastRouteId = game.activeRoute;
+  }
+
+  cookieBtn.classList.toggle('pulse', game.score >= Math.min(costFor(game.upgrades.click), costFor(game.upgrades.auto1)));
+
+  upgradeConfig.forEach(cfg=>{
+    const u = game.upgrades[cfg.key];
+    let qty = buyQty;
+    let cost, affordable, qtyLabel;
+    if(qty==='max'){
+      const m = maxAffordable(u);
+      qty = m.qty;
+      cost = m.qty>0 ? m.cost : costFor(u);
+      affordable = m.qty>0;
+      qtyLabel = m.qty>0 ? ('x'+m.qty+' ') : '';
+    } else {
+      cost = bulkCost(u, qty);
+      affordable = game.score >= cost;
+      qtyLabel = qty>1 ? ('x'+qty+' ') : '';
+    }
+
+    const last = cfg.last;
+    if(last.qty !== qtyLabel){ cfg.el.qty.textContent = qtyLabel; last.qty = qtyLabel; }
+    if(last.lvl !== u.level){ cfg.el.lvl.textContent = u.level; last.lvl = u.level; }
+    if(last.cost !== cost){ cfg.el.cost.textContent = fmt(cost); last.cost = cost; }
+    if(last.affordable !== affordable){
+      cfg.el.btn.disabled = !affordable;
+      cfg.el.btn.classList.toggle('affordable', affordable);
+      cfg.el.cost.classList.toggle('cant', !affordable);
+      last.affordable = affordable;
+    }
+  });
+
+  updateComboBar();
+}
+
+/* ---------------- Game loop ---------------- */
+let lastAutoTick = 0;
+setInterval(()=>{
+  const gps = recalcGps();
+  game.gps = gps;
+  if(gps > 0){
+    const gained = gps/10;
+    game.score += gained;
+    game.totalMined += gained;
+    requestUIUpdate();
+
+    // Play a soft auto-tap tick, throttled to ~once per second so it doesn't spam
+    const now = Date.now();
+    if(now - lastAutoTick > 1000){
+      lastAutoTick = now;
+      tapSound();
+    }
+  }
+}, 100);
+
+setInterval(()=>{ checkAchievements(); }, 3000);
+
+/* ---------------- Falling watermelons background ----------------
+   Capped concurrent count + throttled spawn rate + CSS containment so this
+   stays a light decorative effect instead of a source of jank, especially
+   on lower-powered mobile devices. */
+let activeFallingWatermelons = 0;
+const MAX_FALLING_WATERMELONS = 6;
+
+function spawnFallingWatermelon(){
+  if(activeFallingWatermelons >= MAX_FALLING_WATERMELONS) return;
+  activeFallingWatermelons++;
+  const el = document.createElement('div');
+  el.className = 'falling-watermelon';
+  el.textContent = '🍉';
+  const size = 16 + Math.random()*22;
+  el.style.fontSize = size+'px';
+  el.style.left = (Math.random()*100)+'vw';
+  el.style.opacity = (0.15 + Math.random()*0.35).toFixed(2);
+  const dur = 2.6 + Math.random()*1.6;
+  el.style.animationDuration = dur+'s';
+  document.body.appendChild(el);
+  setTimeout(()=>{ el.remove(); activeFallingWatermelons--; }, dur*1000+200);
+}
+setInterval(spawnFallingWatermelon, 650);
+
+/* ---------------- Init ---------------- */
+(async function initGame(){
+  await initCrazyGamesSDK(); // safe no-op off-platform
+  await loadGame();
+  updateUI();
+  renderAchievements();
+  checkAchievements();
+  scheduleGoldenComet();
+  scheduleAsteroid();
+  scheduleHazard();
+  updateAsteroidStat();
+  cgLoadingStop();   // tells CrazyGames "we've reached playable state"
+  cgGameplayStart(); // player is now actively in gameplay
+})();
+
+// Save on page hide (mobile/tab switch safety), and tell CrazyGames analytics
+// when the player actually stops/resumes playing.
+document.addEventListener('visibilitychange', ()=>{
+  if(document.hidden){ saveGame(); cgGameplayStop(); }
+  else{ cgGameplayStart(); }
+});
+window.addEventListener('beforeunload', saveGame);
+
+})();
+</script>
+
+</body>
+</html>
